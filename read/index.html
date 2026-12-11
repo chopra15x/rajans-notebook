@@ -6,48 +6,69 @@
 <title>book — Rajan's notebook</title>
 <link rel="stylesheet" href="../style.css">
 <style>
-  html, body { height: 100%; }
-  body { display: flex; flex-direction: column; overflow: hidden; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
   .rbar {
-    display: flex; align-items: center; gap: 14px; padding: 10px 22px;
-    border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted);
+    position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 5;
+    display: flex; align-items: center; gap: 14px; padding: 0 22px;
+    border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); background: var(--paper);
   }
   .rbar .rtitle { color: var(--ink); font-weight: 600; flex: 1; text-align: center;
                   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rbar button { border: 1px solid var(--line); background: transparent; font: inherit; color: var(--ink);
-                 padding: 0 9px; cursor: pointer; }
-  .rbar button:hover { background: var(--ink); color: var(--paper); }
-  .stage { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  /* the book area: exactly the window minus the top bar; scrolls only when zoomed in */
+  .stage { position: fixed; top: 41px; left: 0; right: 0; bottom: 0; overflow: auto; display: flex; }
+  .stage > .book, .stage > .msg { margin: auto; }           /* safe centring, also when larger than the stage */
   .book .page { background: #fff; overflow: hidden; }
   .book .page canvas { display: block; width: 100%; height: 100%; }
   .book .stf__item { box-shadow: 0 18px 40px -20px rgba(0,0,0,.45); }
   .msg { color: var(--muted); }
+
+  /* faint control pill, bottom centre */
+  .ctl {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6;
+    display: flex; align-items: center; gap: 2px; padding: 3px 6px;
+    background: rgba(247, 244, 236, 0.92); border: 1px solid var(--line);
+    font-size: 12px; color: var(--ink); opacity: 0.35; transition: opacity .2s;
+  }
+  .ctl:hover, .ctl.show { opacity: 1; }
+  .ctl button { border: 0; background: transparent; font: inherit; color: inherit; padding: 2px 8px; cursor: pointer; }
+  .ctl button:hover { background: var(--ink); color: var(--paper); }
+  .ctl .sep { width: 1px; height: 14px; background: var(--muted); margin: 0 4px; }
+  .ctl .lbl { padding: 0 6px; color: var(--muted); min-width: 56px; text-align: center; }
 </style>
 </head>
 <body>
   <div class="rbar">
     <a class="back" id="back" href="../">&larr; back</a>
     <span class="rtitle" id="title">loading…</span>
-    <span id="pos"></span>
-    <button id="prev" title="previous page (←)">&lsaquo;</button>
-    <button id="next" title="next page (→)">&rsaquo;</button>
-    <span>← → to turn pages</span>
+    <span id="hint">← → turn · + − zoom · f full screen</span>
   </div>
   <div class="stage" id="stage"><p class="msg">opening book…</p></div>
+  <div class="ctl" id="ctl">
+    <button id="prev" title="previous page (←)">&lsaquo;</button>
+    <span class="lbl" id="pos"></span>
+    <button id="next" title="next page (→)">&rsaquo;</button>
+    <span class="sep"></span>
+    <button id="zout" title="zoom out (−)">−</button>
+    <span class="lbl" id="zl">100%</span>
+    <button id="zin" title="zoom in (+)">+</button>
+    <span class="sep"></span>
+    <button id="fs" title="full screen (f)">⛶</button>
+  </div>
 
 <script type="module">
 import * as pdfjs from '../vendor/pdf.min.mjs';
 import { PageFlip } from '../vendor/page-flip.module.js';
 pdfjs.GlobalWorkerOptions.workerSrc = '../vendor/pdf.worker.min.mjs';
 
-const stage = document.getElementById('stage');
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
 const slug = new URLSearchParams(location.search).get('n') || '';
 if (!/^[a-z0-9-]+$/.test(slug)) { stage.innerHTML = '<p class="msg">no such note.</p>'; throw new Error('bad slug'); }
-document.getElementById('back').href = `../notes/${slug}/`;
+$('back').href = `../notes/${slug}/`;
 
 let title = slug;
 try { const list = await (await fetch('../notes.json')).json(); title = (list.find(x => x.slug === slug) || {}).title || slug; } catch {}
-document.getElementById('title').textContent = title;
+$('title').textContent = title;
 document.title = `${title} — book`;
 
 let doc;
@@ -57,13 +78,15 @@ const n = doc.numPages;
 const first = (await doc.getPage(1)).getViewport({ scale: 1 });
 const ar = first.width / first.height;               // page width / height
 
-let pf = null, cur = 0, pageW = 0, canvases = [], rendered = new Set();
-const pos = document.getElementById('pos');
+const ZOOMS = [0.6, 0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+let zi = ZOOMS.indexOf(1);
+let pf = null, cur = 0, pageW = 0, canvases = [], rendered = new Set(), gen = 0;
 
-async function paint(i) {
+async function paint(i, g) {
   if (rendered.has(i) || i < 0 || i >= n) return;
   rendered.add(i);
   const page = await doc.getPage(i + 1);
+  if (g !== gen) return;                              // the book was rebuilt meanwhile
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const vp = page.getViewport({ scale: (pageW * dpr) / page.getViewport({ scale: 1 }).width });
   const c = canvases[i];
@@ -72,24 +95,29 @@ async function paint(i) {
 }
 function around(i) {
   cur = i;
-  pos.textContent = `page ${i + 1} / ${n}`;
-  for (let k = i - 3; k <= i + 4; k++) paint(k);
+  $('pos').textContent = `${i + 1} / ${n}`;
+  for (let k = i - 3; k <= i + 4; k++) paint(k, gen);
   for (const k of [...rendered]) if (Math.abs(k - i) > 10) {   // free memory far away
     rendered.delete(k); canvases[k].width = 0; canvases[k].height = 0;
   }
 }
 
 function build() {
-  const W = stage.clientWidth - 110, H = stage.clientHeight - 30;
+  gen++;
+  // size from the real window, not from a flex child (Safari measured that too tall)
+  const W = window.innerWidth - 60;
+  const H = window.innerHeight - 41 - 64;             // top bar, and room for the control pill
   let h = H, w = h * ar;
   const spread = W >= w * 2 * 0.82 && W > 640;
   if (spread) { if (2 * w > W) { w = W / 2; h = w / ar; } } else if (w > W) { w = W; h = w / ar; }
-  w = Math.floor(w); h = Math.floor(h); pageW = w;
+  const z = ZOOMS[zi];
+  w = Math.floor(w * z); h = Math.floor(h * z); pageW = w;
   if (pf) { try { pf.destroy(); } catch {} }
   rendered = new Set();
   const book = document.createElement('div');
   book.className = 'book';
   book.style.width = (spread ? 2 * w : w) + 'px'; book.style.height = h + 'px';
+  book.style.flex = 'none';
   stage.replaceChildren(book);
   canvases = [];
   const pages = Array.from({ length: n }, (_, i) => {
@@ -107,19 +135,48 @@ function build() {
   pf.loadFromHTML(pages);
   pf.on('flip', e => around(e.data));
   around(pf.getCurrentPageIndex());
+  $('zl').textContent = Math.round(z * 100) + '%';
 }
 build();
 
-let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(build, 200); });
+function zoom(d) {
+  const nz = Math.max(0, Math.min(ZOOMS.length - 1, zi + d));
+  if (nz !== zi) { zi = nz; build(); }
+}
+function fullscreen() {
+  const el = document.documentElement;
+  const on = document.fullscreenElement || document.webkitFullscreenElement;
+  if (on) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+}
+let t; const later = () => { clearTimeout(t); t = setTimeout(build, 200); };
+addEventListener('resize', later);
+document.addEventListener('fullscreenchange', later);
+document.addEventListener('webkitfullscreenchange', later);
+
 addEventListener('keydown', e => {
-  if (!pf) return;
-  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); pf.flipNext(); }
-  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); pf.flipPrev(); }
-  else if (e.key === 'Home') pf.turnToPage(0), around(0);
-  else if (e.key === 'End') pf.turnToPage(n - 1), around(n - 1);
+  if (!pf || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); pf.flipNext(); }
+  else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); pf.flipPrev(); }
+  else if (k === 'Home') { pf.turnToPage(0); around(0); }
+  else if (k === 'End') { pf.turnToPage(n - 1); around(n - 1); }
+  else if (k === '+' || k === '=') zoom(1);
+  else if (k === '-' || k === '_') zoom(-1);
+  else if (k === '0') { zi = ZOOMS.indexOf(1); build(); }
+  else if (k === 'f' || k === 'F') fullscreen();
 });
-document.getElementById('next').onclick = () => pf && pf.flipNext();
-document.getElementById('prev').onclick = () => pf && pf.flipPrev();
+$('next').onclick = () => pf && pf.flipNext();
+$('prev').onclick = () => pf && pf.flipPrev();
+$('zin').onclick = () => zoom(1);
+$('zout').onclick = () => zoom(-1);
+$('fs').onclick = fullscreen;
+
+// show the pill clearly for a moment when the mouse moves near the bottom, then let it fade again
+const ctl = $('ctl'); let ht;
+addEventListener('mousemove', e => {
+  if (e.clientY > window.innerHeight - 90) { ctl.classList.add('show'); clearTimeout(ht); ht = setTimeout(() => ctl.classList.remove('show'), 1500); }
+});
 </script>
 </body>
 </html>
