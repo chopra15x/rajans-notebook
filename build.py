@@ -191,21 +191,16 @@ SCRIPT = """<script>
 
 def card(n):
     href = f"notes/{n['slug']}/"
+    links = []
+    if n["pdf"]: links += ["book", "pdf"]
+    if n.get("source") or n["zip"]: links.append("source")
     keys = "|".join(n["tags"] + [n.get("type", "own notes")])
-    text = " ".join([n["title"], n["short"], n.get("sub", ""), n.get("blurb", ""), n["body"],
-                     " ".join(n["tags"]), n.get("type", "")]).lower()
-    kind = n.get("type", "own notes")
-    top = " · ".join(n["tags"] + ([kind] if kind != "own notes" else []))
-    cover = (f'        <div class="cover"><img src="notes/{n["slug"]}/{n["cover"]}" alt="" loading="lazy"></div>\n'
-             if n["cover"] else "")
-    bits = []
-    if n["pages"]: bits.append(f"{n['pages']} pages")
-    if n["pdf"]: bits.append("flip-book + pdf")
+    text = " ".join([n.get("title", ""), n.get("blurb", ""), n["body"], " ".join(n["tags"]), n.get("type", "")]).lower()
     return f"""      <a class="card" href="{href}" data-tags="{esc(keys)}" data-text="{esc(text)}">
-{cover}        <div class="meta">{esc(top)}</div>
-        <div class="title">{esc(n['short'])}</div>
-        <p class="blurb">{inline(n.get('sub', n.get('blurb', '')))}</p>
-        <div class="links"><span class="plain">{esc(' · '.join(bits))}</span><span class="go">read &rarr;</span></div>
+        <div class="meta">{esc(n.get('type', 'own notes'))} · {esc(nice_date(n.get('date', '')))}</div>
+        <div class="title">{esc(n.get('title', n['slug']))}</div>
+        <p class="blurb">{inline(n.get('blurb', ''))}</p>
+        <div class="links">{''.join(f'<span>{l}</span>' for l in links)}</div>
       </a>
 """
 

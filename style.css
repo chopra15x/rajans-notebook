@@ -45,16 +45,6 @@ h1 a { text-decoration: none; }
   border: 1px solid var(--line); padding: 16px 18px 14px; display: flex; flex-direction: column;
   min-height: 190px; text-decoration: none; color: inherit;
 }
-/* figure from the notes; white blends into the paper */
-.cover { margin: -16px -18px 14px; border-bottom: 1px solid var(--line); aspect-ratio: 2 / 1; overflow: hidden; }
-.cover img { display: block; width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply;
-             filter: saturate(0.85); transition: transform .3s ease; }
-.card:hover .cover img { transform: scale(1.03); }
-.card .title { font-size: 17px; margin-bottom: 4px; }
-.card .blurb { color: var(--muted); }
-.links .plain { border: 0; }
-.links .go { margin-left: auto; border: 0; color: var(--ink); }
-.card:hover .links .go { text-decoration: underline; }
 .card:hover { background: var(--soft); }
 .card.hidden { display: none; }
 .meta { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
