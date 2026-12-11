@@ -15,8 +15,11 @@
   .rbar .rtitle { color: var(--ink); font-weight: 600; flex: 1; text-align: center;
                   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* the book area: exactly the window minus the top bar; scrolls only when zoomed in */
-  .stage { position: fixed; top: 41px; left: 0; right: 0; bottom: 0; overflow: auto; display: flex; }
-  .stage > .book, .stage > .msg { margin: auto; }           /* safe centring, also when larger than the stage */
+  .stage { position: fixed; top: 41px; left: 0; right: 0; bottom: 0; overflow: auto;
+           display: flex; align-items: flex-start; }
+  /* pinned near the top (not vertically centred: Safari pushed it down and cut the bottom) */
+  .stage > .book { margin: 14px auto 60px; }
+  .stage > .msg { margin: auto; }
   .book .page { background: #fff; overflow: hidden; }
   .book .page canvas { display: block; width: 100%; height: 100%; }
   .book .stf__item { box-shadow: 0 18px 40px -20px rgba(0,0,0,.45); }
@@ -102,11 +105,16 @@ function around(i) {
   }
 }
 
-function build() {
+const TOP = 14;                  // gap under the top bar (matches the CSS margin)
+const PILL_MID = 30;             // the page ends at the middle of the control pill (it may overlap a little)
+let fit = 1;                     // extra shrink, set by the self-check below if a browser still cuts the page
+
+function build(recheck = true) {
   gen++;
-  // size from the real window, not from a flex child (Safari measured that too tall)
-  const W = window.innerWidth - 60;
-  const H = window.innerHeight - 41 - 64;             // top bar, and room for the control pill
+  // measure the real stage box (fixed: top bar to window bottom), then leave room top and bottom
+  const sr = stage.getBoundingClientRect();
+  const W = sr.width - 60;
+  const H = (sr.height - TOP - PILL_MID) * fit;
   let h = H, w = h * ar;
   const spread = W >= w * 2 * 0.82 && W > 640;
   if (spread) { if (2 * w > W) { w = W / 2; h = w / ar; } } else if (w > W) { w = W; h = w / ar; }
@@ -136,6 +144,14 @@ function build() {
   pf.on('flip', e => around(e.data));
   around(pf.getCurrentPageIndex());
   $('zl').textContent = Math.round(z * 100) + '%';
+  // self-check: at 100% the whole page must end above the middle of the pill; if not, shrink and rebuild once
+  if (recheck && z === 1) requestAnimationFrame(() => {
+    const br = book.getBoundingClientRect(), limit = stage.getBoundingClientRect().bottom - PILL_MID;
+    if (br.bottom > limit + 1 && br.height > 0) {
+      fit *= Math.max(0.5, (limit - br.top) / br.height);
+      build(false);
+    }
+  });
 }
 build();
 
@@ -149,7 +165,7 @@ function fullscreen() {
   if (on) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
   else (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
 }
-let t; const later = () => { clearTimeout(t); t = setTimeout(build, 200); };
+let t; const later = () => { clearTimeout(t); t = setTimeout(() => { fit = 1; build(); }, 200); };
 addEventListener('resize', later);
 document.addEventListener('fullscreenchange', later);
 document.addEventListener('webkitfullscreenchange', later);
