@@ -108,13 +108,33 @@ function around(i) {
 const TOP = 14;                  // gap under the top bar (matches the CSS margin)
 const PILL_MID = 30;             // the page ends at the middle of the control pill (it may overlap a little)
 let fit = 1;                     // extra shrink, set by the self-check below if a browser still cuts the page
+let tries = 0;
+const DEBUG = new URLSearchParams(location.search).has('debug');
+
+// bottom of what the user can actually see (Safari can disagree between these, so take the smallest)
+function viewBottom() {
+  const vv = window.visualViewport;
+  return Math.min(stage.getBoundingClientRect().bottom, window.innerHeight,
+                  document.documentElement.clientHeight || 1e9, vv ? vv.offsetTop + vv.height : 1e9);
+}
+// lowest visible edge of the book, measured on the flip library's own blocks and the page canvases
+function bookEdges(book) {
+  const r = book.getBoundingClientRect(); let top = r.top, bottom = r.bottom;
+  book.querySelectorAll('.stf__block, .stf__item, canvas').forEach(el => {
+    const q = el.getBoundingClientRect();
+    if (q.height > 0 && q.width > 0 && getComputedStyle(el).display !== 'none') {
+      top = Math.min(top, q.top); bottom = Math.max(bottom, q.bottom);
+    }
+  });
+  return { top, bottom };
+}
 
 function build(recheck = true) {
   gen++;
   // measure the real stage box (fixed: top bar to window bottom), then leave room top and bottom
   const sr = stage.getBoundingClientRect();
   const W = sr.width - 60;
-  const H = (sr.height - TOP - PILL_MID) * fit;
+  const H = (viewBottom() - sr.top - TOP - PILL_MID) * fit;
   let h = H, w = h * ar;
   const spread = W >= w * 2 * 0.82 && W > 640;
   if (spread) { if (2 * w > W) { w = W / 2; h = w / ar; } } else if (w > W) { w = W; h = w / ar; }
@@ -144,14 +164,38 @@ function build(recheck = true) {
   pf.on('flip', e => around(e.data));
   around(pf.getCurrentPageIndex());
   $('zl').textContent = Math.round(z * 100) + '%';
-  // self-check: at 100% the whole page must end above the middle of the pill; if not, shrink and rebuild once
-  if (recheck && z === 1) requestAnimationFrame(() => {
-    const br = book.getBoundingClientRect(), limit = stage.getBoundingClientRect().bottom - PILL_MID;
-    if (br.bottom > limit + 1 && br.height > 0) {
-      fit *= Math.max(0.5, (limit - br.top) / br.height);
+  // self-check (now, next frame and a little later): at 100% the whole page must end above the
+  // middle of the pill. If any browser still draws it lower, shrink and rebuild (at most 4 times).
+  if (recheck) tries = 0;
+  const g = gen;
+  const check = () => {
+    if (g !== gen) return;
+    // the flip library sizes itself from a first measurement taken before layout settles and can
+    // place the page lower inside its box (Chrome ~48px, Safari more). Re-measure, then pull it up.
+    try { pf.update(); } catch {}
+    const bt = book.getBoundingClientRect().top;
+    let first = Infinity;
+    book.querySelectorAll('.stf__item').forEach(el => {
+      const q = el.getBoundingClientRect();
+      if (q.height > 0 && getComputedStyle(el).display !== 'none') first = Math.min(first, q.top);
+    });
+    // put the page's top edge at a fixed spot (TOP px under the bar) — absolute, so repeating is safe
+    const want = stage.getBoundingClientRect().top + TOP;
+    if (isFinite(first) && Math.abs(first - want) > 1) {
+      book.style.marginTop = (parseFloat(getComputedStyle(book).marginTop) - (first - want)) + 'px';
+    }
+    const e = bookEdges(book), limit = viewBottom() - PILL_MID;
+    if (DEBUG) $('hint').textContent =
+      `vh ${innerHeight} vv ${window.visualViewport ? Math.round(visualViewport.height) : '-'} ` +
+      `stage ${Math.round(sr.top)}-${Math.round(stage.getBoundingClientRect().bottom)} ` +
+      `book ${Math.round(e.top)}-${Math.round(e.bottom)} limit ${Math.round(limit)} fit ${fit.toFixed(3)}`;
+    if (z === 1 && e.bottom > limit + 1 && e.bottom > e.top && tries < 4) {
+      tries++;
+      fit *= Math.max(0.5, (limit - e.top) / (e.bottom - e.top)) * 0.995;
       build(false);
     }
-  });
+  };
+  requestAnimationFrame(check); setTimeout(check, 350); setTimeout(check, 1200);
 }
 build();
 

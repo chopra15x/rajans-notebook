@@ -24,6 +24,8 @@ BASE = "https://chopra15x.github.io/rajans-notebook/"     # absolute URL, needed
 SITE = "Rajan's notebook"
 SUB = "notes on things i read, watch and learn"
 INTRO = "mostly quantum computing and post-quantum cryptography — explained from scratch, with pictures."
+import hashlib
+READER_V = hashlib.sha1(open(os.path.join(ROOT, "read", "index.html"), "rb").read()).hexdigest()[:7]
 FILTERS = ["all", "quantum", "crypto", "video", "article", "own notes"]
 FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E"
            "%3Crect x='1' y='1' width='30' height='30' fill='%23f7f4ec' stroke='%232a2723' stroke-width='2'/%3E"
@@ -208,7 +210,7 @@ def card(n):
 def note_page(n):
     btns = []
     if n["pdf"]:
-        btns.append(f'<a class="btn" href="../../read/?n={n["slug"]}">read as book</a>')
+        btns.append(f'<a class="btn" href="../../read/?n={n["slug"]}&amp;v={READER_V}">read as book</a>')
         btns.append(f'<a class="btn" href="{n["pdf"]}">open pdf</a>')
     if n["zip"]: btns.append(f'<a class="btn" href="{n["zip"]}">latex source (zip)</a>')
     if n.get("source"): btns.append(f'<a class="btn" href="{esc(n["source"])}">original source</a>')
