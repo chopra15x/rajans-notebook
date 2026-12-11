@@ -13,6 +13,17 @@ Front matter keys:
   date    YYYY-MM-DD                      order  number, higher = first among the same date
   type    own notes | video | article     tags   comma separated: quantum, crypto, ...
   source  URL of the original video/article (optional)
+  by      channel or author (video / article)   length  "18 min" (video) or "8 min read" (article)
+
+Videos and articles: no PDF needed. Put the notes in the body, e.g.
+  ### main points
+  - ...
+  ### timestamps
+  - [12:40] period finding        <- [mm:ss] / [h:mm:ss] becomes a link to that moment
+  ### how it connects
+  - see [Fourier notes](../fourier/) page 9
+A YouTube source is shown with YouTube's own player (youtube-nocookie.com) on the note page.
+Never copy transcripts or screenshots from someone else's video — notes in our own words only.
 
 Run:  python3 build.py   -> index.html, notes/<slug>/index.html, notes.json
       read/index.html is the flip-book reader: read/?n=<slug>
@@ -56,6 +67,8 @@ def markdown(text):
         t = line.strip()
         if not t:
             flush()
+        elif t.startswith("### "):
+            flush(); out.append("<h3>" + inline(t[4:]) + "</h3>")
         elif t.startswith("- "):
             if para:
                 out.append("<p>" + inline(" ".join(para)) + "</p>"); para.clear()
@@ -111,6 +124,11 @@ def read_note(slug):
     meta.setdefault("title", slug)
     meta.setdefault("short", meta["title"])
     return meta
+
+
+def youtube_id(url):
+    m = re.search(r"(?:youtu\.be/|youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/))([A-Za-z0-9_-]{11})", url or "")
+    return m.group(1) if m else None
 
 
 def nice_date(s):
@@ -193,13 +211,20 @@ SCRIPT = """<script>
 
 def card(n):
     href = f"notes/{n['slug']}/"
+    kind = n.get("type", "own notes")
     links = []
     if n["pdf"]: links += ["book", "pdf"]
-    if n.get("source") or n["zip"]: links.append("source")
+    if kind == "video": links += ["watch", "notes"]
+    elif kind == "article": links += ["read", "notes"]
+    elif n.get("source") or n["zip"]: links.append("source")
+    if kind in ("video", "article"):
+        info = " · ".join(x for x in [kind, n.get("by", ""), n.get("length", "")] if x)
+    else:
+        info = f"{kind} · {nice_date(n.get('date', ''))}"
     keys = "|".join(n["tags"] + [n.get("type", "own notes")])
-    text = " ".join([n.get("title", ""), n.get("blurb", ""), n["body"], " ".join(n["tags"]), n.get("type", "")]).lower()
+    text = " ".join([n.get("title", ""), n.get("blurb", ""), re.sub(r"[#*`\[\]]", "", n["body"]), n.get("by", ""), " ".join(n["tags"]), n.get("type", "")]).lower()
     return f"""      <a class="card" href="{href}" data-tags="{esc(keys)}" data-text="{esc(text)}">
-        <div class="meta">{esc(n.get('type', 'own notes'))} · {esc(nice_date(n.get('date', '')))}</div>
+        <div class="meta">{esc(info)}</div>
         <div class="title">{esc(n.get('title', n['slug']))}</div>
         <p class="blurb">{inline(n.get('blurb', ''))}</p>
         <div class="links">{''.join(f'<span>{l}</span>' for l in links)}</div>
@@ -213,17 +238,36 @@ def note_page(n):
         btns.append(f'<a class="btn" href="../../read/?n={n["slug"]}&amp;v={READER_V}">read as book</a>')
         btns.append(f'<a class="btn" href="{n["pdf"]}">open pdf</a>')
     if n["zip"]: btns.append(f'<a class="btn" href="{n["zip"]}">latex source (zip)</a>')
-    if n.get("source"): btns.append(f'<a class="btn" href="{esc(n["source"])}">original source</a>')
+    yt = youtube_id(n.get("source", ""))
+    kind = n.get("type", "own notes")
+    if n.get("source"):
+        label = "watch on youtube" if yt else {"video": "watch original", "article": "read original"}.get(kind, "original source")
+        btns.append(f'<a class="btn" href="{esc(n["source"])}">{label}</a>')
     url = f"{BASE}notes/{n['slug']}/"
     image = f"{url}{n['cover']}" if n["cover"] else f"{BASE}og.png"
     desc = n.get("sub") or n.get("blurb", "")
     pages = f" · {n['pages']} pages" if n["pages"] else ""
+    if kind in ("video", "article"):
+        pages = "".join(f" · {esc(x)}" for x in [n.get("by", ""), n.get("length", "")] if x)
+    body = markdown(n['body'])
+    video = (f"""      <div class="box"><div class="label">video</div><div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/{yt}" title="{esc(n['title'])}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>
+""") if yt else ""
+    if n.get("source"):   # [12:40] -> link to that moment of the video
+        def stamp(m):
+            parts = [int(x) for x in m.group(1).split(":")]
+            sec = sum(v * 60 ** i for i, v in enumerate(reversed(parts)))
+            if yt:
+                href = f"https://www.youtube.com/watch?v={yt}&amp;t={sec}s"
+            else:
+                href = esc(n["source"])
+            return f'<a class="ts" href="{href}">{m.group(1)}</a>'
+        body = re.sub(r"\[((?:\d{1,2}:)?\d{1,2}:\d{2})\]", stamp, body)
     parts = [head(f"{n['title']} — {SITE}", "../../style.css", desc, image, url), header("../../"),
              f"""    <div class="note">
       <a class="back" href="../../">&larr; all notes</a>
       <h2>{esc(n['title'])}</h2>
       <div class="meta">{esc(n.get('type', 'own notes'))} · {esc(nice_date(n.get('date', '')))} · {esc(', '.join(n['tags']))}{pages}</div>
-{markdown(n['body'])}
+{video}{body}
       <div class="btns">{' '.join(btns)}</div>
 """]
     if n["pdf"]:

@@ -72,6 +72,10 @@ footer {
 .box .label { border-bottom: 1px solid var(--line); padding: 4px 12px; font-size: 12px; color: var(--muted); }
 .box iframe { display: block; width: 100%; height: 80vh; border: 0; background: #fff; }
 .box video { display: block; width: 100%; background: #000; }
+.yt { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
+.note h3 { font-size: 14px; margin: 22px 0 6px; text-transform: lowercase; }
+.note a.ts { font-variant-numeric: tabular-nums; }
 code { background: var(--soft); padding: 0 4px; }
 
 @media (max-width: 640px) {

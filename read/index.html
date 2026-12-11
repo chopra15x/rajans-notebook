@@ -109,6 +109,7 @@ const TOP = 14;                  // gap under the top bar (matches the CSS margi
 const PILL_MID = 30;             // the page ends at the middle of the control pill (it may overlap a little)
 let fit = 1;                     // extra shrink, set by the self-check below if a browser still cuts the page
 let tries = 0;
+let lastW = 0, lastH = 0;          // stage size the book was last built for
 const DEBUG = new URLSearchParams(location.search).has('debug');
 
 // bottom of what the user can actually see (Safari can disagree between these, so take the smallest)
@@ -120,7 +121,7 @@ function viewBottom() {
 // lowest visible edge of the book, measured on the flip library's own blocks and the page canvases
 function bookEdges(book) {
   const r = book.getBoundingClientRect(); let top = r.top, bottom = r.bottom;
-  book.querySelectorAll('.stf__block, .stf__item, canvas').forEach(el => {
+  book.querySelectorAll('.stf__item').forEach(el => {
     const q = el.getBoundingClientRect();
     if (q.height > 0 && q.width > 0 && getComputedStyle(el).display !== 'none') {
       top = Math.min(top, q.top); bottom = Math.max(bottom, q.bottom);
@@ -133,6 +134,7 @@ function build(recheck = true) {
   gen++;
   // measure the real stage box (fixed: top bar to window bottom), then leave room top and bottom
   const sr = stage.getBoundingClientRect();
+  lastW = sr.width; lastH = sr.height;
   const W = sr.width - 60;
   const H = (viewBottom() - sr.top - TOP - PILL_MID) * fit;
   let h = H, w = h * ar;
@@ -170,6 +172,8 @@ function build(recheck = true) {
   const g = gen;
   const check = () => {
     if (g !== gen) return;
+    // a page in the middle of turning sticks out of the book; measure only when it is at rest
+    if (pf.getState && pf.getState() !== 'read') { setTimeout(check, 300); return; }
     // the flip library sizes itself from a first measurement taken before layout settles and can
     // place the page lower inside its box (Chrome ~48px, Safari more). Re-measure, then pull it up.
     try { pf.update(); } catch {}
@@ -189,9 +193,11 @@ function build(recheck = true) {
       `vh ${innerHeight} vv ${window.visualViewport ? Math.round(visualViewport.height) : '-'} ` +
       `stage ${Math.round(sr.top)}-${Math.round(stage.getBoundingClientRect().bottom)} ` +
       `book ${Math.round(e.top)}-${Math.round(e.bottom)} limit ${Math.round(limit)} fit ${fit.toFixed(3)}`;
-    if (z === 1 && e.bottom > limit + 1 && e.bottom > e.top && tries < 4) {
+    if (z !== 1 || !(e.bottom > e.top) || tries >= 4) return;
+    const need = (limit - e.top) / (e.bottom - e.top);       // >1 room to grow, <1 page is cut
+    if (need < 0.998 || (fit < 1 && need > 1.01)) {
       tries++;
-      fit *= Math.max(0.5, (limit - e.top) / (e.bottom - e.top)) * 0.995;
+      fit = Math.min(1, fit * Math.max(0.5, need) * 0.998);
       build(false);
     }
   };
@@ -209,7 +215,20 @@ function fullscreen() {
   if (on) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
   else (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
 }
-let t; const later = () => { clearTimeout(t); t = setTimeout(() => { fit = 1; build(); }, 200); };
+let t, t2;
+const later = () => {
+  clearTimeout(t); clearTimeout(t2);
+  t = setTimeout(() => { fit = 1; build(); }, 200);
+  // Safari animates into full screen for ~0.7 s; measure again once it has settled
+  t2 = setTimeout(() => {
+    const r = stage.getBoundingClientRect();
+    if (Math.abs(r.width - lastW) > 2 || Math.abs(r.height - lastH) > 2) { fit = 1; build(); }
+  }, 900);
+};
+new ResizeObserver(() => {
+  const r = stage.getBoundingClientRect();
+  if (Math.abs(r.width - lastW) > 2 || Math.abs(r.height - lastH) > 2) later();
+}).observe(stage);
 addEventListener('resize', later);
 document.addEventListener('fullscreenchange', later);
 document.addEventListener('webkitfullscreenchange', later);
