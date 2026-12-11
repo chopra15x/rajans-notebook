@@ -4,16 +4,16 @@
 Layout:
   notes/<slug>/note.md   front matter (key: value lines between ---), then the summary
   notes/<slug>/notes.pdf       optional
-  notes/<slug>/*.mp4           optional (first one is shown)
   notes/<slug>/source.zip      optional (LaTeX / Overleaf source)
 
 Front matter keys: title, date (YYYY-MM-DD), type (own notes | video | article),
                    tags (comma separated: quantum, crypto, ...), source (URL, optional),
                    blurb (one line for the card), order (optional number, higher = first)
 
-Run:  python3 build.py      -> writes index.html and notes/<slug>/index.html
+Run:  python3 build.py      -> writes index.html, notes/<slug>/index.html and notes.json
+      (read/index.html is the flip-book reader: read/?n=<slug>)
 """
-import html, os, re, datetime
+import html, json, os, re, datetime
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = "Rajan's notebook"
@@ -70,7 +70,6 @@ def read_note(slug):
         body=m.group(2).strip(),
         tags=[t.strip() for t in meta.get("tags", "").split(",") if t.strip()],
         pdf="notes.pdf" if "notes.pdf" in files else None,
-        video=next((f for f in files if f.endswith(".mp4")), None),
         zip="source.zip" if "source.zip" in files else None,
     )
     return meta
@@ -146,8 +145,7 @@ SCRIPT = """<script>
 def card(n):
     href = f"notes/{n['slug']}/"
     links = []
-    if n["pdf"]: links.append("pdf")
-    if n["video"]: links.append("video")
+    if n["pdf"]: links += ["book", "pdf"]
     if n.get("source") or n["zip"]: links.append("source")
     keys = "|".join(n["tags"] + [n.get("type", "own notes")])
     text = " ".join([n.get("title", ""), n.get("blurb", ""), n["body"], " ".join(n["tags"]), n.get("type", "")]).lower()
@@ -162,8 +160,9 @@ def card(n):
 
 def note_page(n):
     btns = []
-    if n["pdf"]: btns.append(f'<a class="btn" href="{n["pdf"]}">open pdf</a>')
-    if n["video"]: btns.append(f'<a class="btn" href="{esc(n["video"])}">animation (mp4)</a>')
+    if n["pdf"]:
+        btns.append(f'<a class="btn" href="../../read/?n={n["slug"]}">read as book</a>')
+        btns.append(f'<a class="btn" href="{n["pdf"]}">open pdf</a>')
     if n["zip"]: btns.append(f'<a class="btn" href="{n["zip"]}">latex source (zip)</a>')
     if n.get("source"): btns.append(f'<a class="btn" href="{esc(n["source"])}">original source</a>')
     parts = [head(f"{n.get('title', n['slug'])} — {SITE}", "../../style.css"), header("../../"),
@@ -174,9 +173,6 @@ def note_page(n):
 {markdown(n['body'])}
       <div class="btns">{' '.join(btns)}</div>
 """]
-    if n["video"]:
-        parts.append(f"""      <div class="box"><div class="label">animation</div><video controls preload="metadata" src="{esc(n['video'])}"></video></div>
-""")
     if n["pdf"]:
         parts.append(f"""      <div class="box"><div class="label">notes.pdf</div><iframe src="{n['pdf']}" title="notes pdf"></iframe></div>
 """)
@@ -201,6 +197,8 @@ def main():
              FOOT.format(left=f'<span id="count">{len(notes)} notes</span>', script=SCRIPT))
     with open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8") as f:
         f.write(index)
+    with open(os.path.join(ROOT, "notes.json"), "w", encoding="utf-8") as f:
+        json.dump([{"slug": n["slug"], "title": n.get("title", n["slug"])} for n in notes], f, ensure_ascii=False, indent=1)
     print(f"built {len(notes)} notes")
 
 

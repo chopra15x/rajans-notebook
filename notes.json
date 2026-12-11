@@ -1,0 +1,22 @@
+[
+ {
+  "slug": "pqc-lattices",
+  "title": "Post-quantum cryptography — lattices, LWE and the 8 essentials"
+ },
+ {
+  "slug": "fourier",
+  "title": "Fourier transforms — from basis vectors to QFT and NTT"
+ },
+ {
+  "slug": "vqe",
+  "title": "Variational Quantum Eigensolver (VQE)"
+ },
+ {
+  "slug": "shor",
+  "title": "Shor's algorithm (detailed)"
+ },
+ {
+  "slug": "grover",
+  "title": "Grover's search algorithm"
+ }
+]
