@@ -2,6 +2,8 @@
 title: Grover's search algorithm
 date: 2026-12-11
 order: 1
+short: Grover's search
+sub: find one item among N in only √N steps
 type: own notes
 tags: quantum, crypto
 blurb: Searching N items in about √N steps — two reflections in a 2-D plane, drawn with Manim.

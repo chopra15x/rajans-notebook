@@ -2,23 +2,33 @@
 """Rajan's notebook — tiny static site generator (no dependencies).
 
 Layout:
-  notes/<slug>/note.md   front matter (key: value lines between ---), then the summary
-  notes/<slug>/notes.pdf       optional
-  notes/<slug>/source.zip      optional (LaTeX / Overleaf source)
+  notes/<slug>/note.md     front matter (key: value lines between ---), then the summary
+  notes/<slug>/notes.pdf   optional (pages are counted for the card)
+  notes/<slug>/cover.png   optional 2:1 picture for the card and for link previews (800x400)
+  notes/<slug>/source.zip  optional (LaTeX / Overleaf source)
 
-Front matter keys: title, date (YYYY-MM-DD), type (own notes | video | article),
-                   tags (comma separated: quantum, crypto, ...), source (URL, optional),
-                   blurb (one line for the card), order (optional number, higher = first)
+Front matter keys:
+  title   full title (note page)          short  short title (card)
+  sub     one-line "what is this" (card)  blurb  one or two lines (note page, link preview)
+  date    YYYY-MM-DD                      order  number, higher = first among the same date
+  type    own notes | video | article     tags   comma separated: quantum, crypto, ...
+  source  URL of the original video/article (optional)
 
-Run:  python3 build.py      -> writes index.html, notes/<slug>/index.html and notes.json
-      (read/index.html is the flip-book reader: read/?n=<slug>)
+Run:  python3 build.py   -> index.html, notes/<slug>/index.html, notes.json
+      read/index.html is the flip-book reader: read/?n=<slug>
 """
 import html, json, os, re, datetime
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+BASE = "https://chopra15x.github.io/rajans-notebook/"     # absolute URL, needed for link previews
 SITE = "Rajan's notebook"
 SUB = "notes on things i read, watch and learn"
+INTRO = "mostly quantum computing and post-quantum cryptography — explained from scratch, with pictures."
 FILTERS = ["all", "quantum", "crypto", "video", "article", "own notes"]
+FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E"
+           "%3Crect x='1' y='1' width='30' height='30' fill='%23f7f4ec' stroke='%232a2723' stroke-width='2'/%3E"
+           "%3Ctext x='16' y='22' font-family='monospace' font-size='17' font-weight='700' text-anchor='middle' "
+           "fill='%231f1d1a'%3ER%3C/text%3E%3C/svg%3E")
 
 
 def esc(s):
@@ -56,6 +66,27 @@ def markdown(text):
     return "\n".join(out)
 
 
+def count_pages(path):
+    """Page count via Ghostscript if available (LaTeX PDFs hide it in compressed streams)."""
+    import shutil, subprocess
+    if not os.path.exists(path):
+        return 0
+    gs = shutil.which("gs")
+    if gs:
+        ps = path.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+        try:
+            out = subprocess.run([gs, "-q", "-dNODISPLAY", "-dNOSAFER", "-c",
+                                  f"({ps}) (r) file runpdfbegin pdfpagecount = quit"],
+                                 capture_output=True, text=True, timeout=60).stdout.strip()
+            if out.isdigit():
+                return int(out)
+        except Exception:
+            pass
+    data = open(path, "rb").read()
+    counts = [int(c) for c in re.findall(rb"/Count\s+(\d+)", data)]
+    return max(counts) if counts else 0
+
+
 def read_note(slug):
     d = os.path.join(ROOT, "notes", slug)
     raw = open(os.path.join(d, "note.md"), encoding="utf-8").read()
@@ -65,13 +96,18 @@ def read_note(slug):
         if ":" in line:
             k, v = line.split(":", 1); meta[k.strip()] = v.strip()
     files = sorted(os.listdir(d))
+    has_pdf = "notes.pdf" in files
     meta.update(
         slug=slug,
         body=m.group(2).strip(),
         tags=[t.strip() for t in meta.get("tags", "").split(",") if t.strip()],
-        pdf="notes.pdf" if "notes.pdf" in files else None,
+        pdf="notes.pdf" if has_pdf else None,
+        pages=count_pages(os.path.join(d, "notes.pdf")) if has_pdf else 0,
+        cover="cover.png" if "cover.png" in files else None,
         zip="source.zip" if "source.zip" in files else None,
     )
+    meta.setdefault("title", slug)
+    meta.setdefault("short", meta["title"])
     return meta
 
 
@@ -82,13 +118,23 @@ def nice_date(s):
         return s or "——"
 
 
-def head(title, css):
+def head(title, css, desc, image, url):
+    og = [("og:type", "website"), ("og:site_name", SITE), ("og:title", title), ("og:description", desc),
+          ("og:url", url)]
+    if image:
+        og += [("og:image", image), ("og:image:width", "1200" if image.endswith("og.png") else "800"),
+               ("og:image:height", "630" if image.endswith("og.png") else "400")]
+    metas = "\n".join(f'<meta property="{k}" content="{esc(v)}">' for k, v in og)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
+<meta name="description" content="{esc(desc)}">
+{metas}
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{FAVICON}">
 <link rel="stylesheet" href="{css}">
 </head>
 <body>
@@ -96,10 +142,11 @@ def head(title, css):
 """
 
 
-def header(home):
+def header(home, intro=False):
+    extra = f'\n      <p class="intro">{esc(INTRO)}</p>' if intro else ""
     return f"""    <header>
       <h1><a href="{home}">{esc(SITE)}</a></h1>
-      <p class="sub">{esc(SUB)}</p>
+      <p class="sub">{esc(SUB)}</p>{extra}
     </header>
 """
 
@@ -144,16 +191,21 @@ SCRIPT = """<script>
 
 def card(n):
     href = f"notes/{n['slug']}/"
-    links = []
-    if n["pdf"]: links += ["book", "pdf"]
-    if n.get("source") or n["zip"]: links.append("source")
     keys = "|".join(n["tags"] + [n.get("type", "own notes")])
-    text = " ".join([n.get("title", ""), n.get("blurb", ""), n["body"], " ".join(n["tags"]), n.get("type", "")]).lower()
+    text = " ".join([n["title"], n["short"], n.get("sub", ""), n.get("blurb", ""), n["body"],
+                     " ".join(n["tags"]), n.get("type", "")]).lower()
+    kind = n.get("type", "own notes")
+    top = " · ".join(n["tags"] + ([kind] if kind != "own notes" else []))
+    cover = (f'        <div class="cover"><img src="notes/{n["slug"]}/{n["cover"]}" alt="" loading="lazy"></div>\n'
+             if n["cover"] else "")
+    bits = []
+    if n["pages"]: bits.append(f"{n['pages']} pages")
+    if n["pdf"]: bits.append("flip-book + pdf")
     return f"""      <a class="card" href="{href}" data-tags="{esc(keys)}" data-text="{esc(text)}">
-        <div class="meta">{esc(n.get('type', 'own notes'))} · {esc(nice_date(n.get('date', '')))}</div>
-        <div class="title">{esc(n.get('title', n['slug']))}</div>
-        <p class="blurb">{inline(n.get('blurb', ''))}</p>
-        <div class="links">{''.join(f'<span>{l}</span>' for l in links)}</div>
+{cover}        <div class="meta">{esc(top)}</div>
+        <div class="title">{esc(n['short'])}</div>
+        <p class="blurb">{inline(n.get('sub', n.get('blurb', '')))}</p>
+        <div class="links"><span class="plain">{esc(' · '.join(bits))}</span><span class="go">read &rarr;</span></div>
       </a>
 """
 
@@ -165,11 +217,15 @@ def note_page(n):
         btns.append(f'<a class="btn" href="{n["pdf"]}">open pdf</a>')
     if n["zip"]: btns.append(f'<a class="btn" href="{n["zip"]}">latex source (zip)</a>')
     if n.get("source"): btns.append(f'<a class="btn" href="{esc(n["source"])}">original source</a>')
-    parts = [head(f"{n.get('title', n['slug'])} — {SITE}", "../../style.css"), header("../../"),
+    url = f"{BASE}notes/{n['slug']}/"
+    image = f"{url}{n['cover']}" if n["cover"] else f"{BASE}og.png"
+    desc = n.get("sub") or n.get("blurb", "")
+    pages = f" · {n['pages']} pages" if n["pages"] else ""
+    parts = [head(f"{n['title']} — {SITE}", "../../style.css", desc, image, url), header("../../"),
              f"""    <div class="note">
       <a class="back" href="../../">&larr; all notes</a>
-      <h2>{esc(n.get('title', n['slug']))}</h2>
-      <div class="meta">{esc(n.get('type', 'own notes'))} · {esc(nice_date(n.get('date', '')))} · {esc(', '.join(n['tags']))}</div>
+      <h2>{esc(n['title'])}</h2>
+      <div class="meta">{esc(n.get('type', 'own notes'))} · {esc(nice_date(n.get('date', '')))} · {esc(', '.join(n['tags']))}{pages}</div>
 {markdown(n['body'])}
       <div class="btns">{' '.join(btns)}</div>
 """]
@@ -190,7 +246,8 @@ def main():
         with open(os.path.join(ROOT, "notes", n["slug"], "index.html"), "w", encoding="utf-8") as f:
             f.write(note_page(n))
     bar = "".join(f'      <button class="tag{" on" if f == "all" else ""}" data-f="{f}">{f}</button>\n' for f in FILTERS)
-    index = (head(SITE, "style.css") + header("./") +
+    og = f"{BASE}og.png" if os.path.exists(os.path.join(ROOT, "og.png")) else None
+    index = (head(SITE, "style.css", f"{SUB} — {INTRO}", og, BASE) + header("./", intro=True) +
              f'    <div class="bar">\n{bar}      <input class="search" placeholder="/ search">\n    </div>\n\n'
              '    <div class="grid">\n' + "".join(card(n) for n in notes) + "    </div>\n"
              '    <p class="empty">nothing here yet.</p>\n\n' +
@@ -198,8 +255,8 @@ def main():
     with open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8") as f:
         f.write(index)
     with open(os.path.join(ROOT, "notes.json"), "w", encoding="utf-8") as f:
-        json.dump([{"slug": n["slug"], "title": n.get("title", n["slug"])} for n in notes], f, ensure_ascii=False, indent=1)
-    print(f"built {len(notes)} notes")
+        json.dump([{"slug": n["slug"], "title": n["title"]} for n in notes], f, ensure_ascii=False, indent=1)
+    print(f"built {len(notes)} notes:", ", ".join(f"{n['slug']} ({n['pages']} p)" for n in notes))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,8 @@
 title: Post-quantum cryptography — lattices, LWE and the 8 essentials
 date: 2026-12-11
 order: 5
+short: Post-quantum crypto
+sub: the maths that survives quantum computers: lattices and LWE
 type: own notes
 tags: crypto, quantum
 blurb: Lattices, LWE, ML-KEM, ML-DSA, hash-based and code-based crypto, and real deployment — in linear-algebra language.

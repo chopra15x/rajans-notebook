@@ -2,6 +2,8 @@
 title: Shor's algorithm (detailed)
 date: 2026-12-11
 order: 2
+short: Shor's algorithm
+sub: how a quantum computer breaks RSA
 type: own notes
 tags: quantum, crypto
 blurb: Factoring as period finding — modular exponentiation, the QFT as clocks and interference, RSA estimates.

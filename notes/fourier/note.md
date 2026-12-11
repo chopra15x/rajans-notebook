@@ -2,6 +2,8 @@
 title: Fourier transforms — from basis vectors to QFT and NTT
 date: 2026-12-11
 order: 4
+short: Fourier transforms
+sub: every wave as a sum of spinning arrows — up to QFT and NTT
 type: own notes
 tags: quantum, crypto
 blurb: Every kind of Fourier transform as a change of basis — continuous, discrete, FFT, NTT and quantum.

@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rajan&#x27;s notebook</title>
+<meta name="description" content="notes on things i read, watch and learn — mostly quantum computing and post-quantum cryptography — explained from scratch, with pictures.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rajan&#x27;s notebook">
+<meta property="og:title" content="Rajan&#x27;s notebook">
+<meta property="og:description" content="notes on things i read, watch and learn — mostly quantum computing and post-quantum cryptography — explained from scratch, with pictures.">
+<meta property="og:url" content="https://chopra15x.github.io/rajans-notebook/">
+<meta property="og:image" content="https://chopra15x.github.io/rajans-notebook/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' fill='%23f7f4ec' stroke='%232a2723' stroke-width='2'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='17' font-weight='700' text-anchor='middle' fill='%231f1d1a'%3ER%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,6 +22,7 @@
     <header>
       <h1><a href="./">Rajan&#x27;s notebook</a></h1>
       <p class="sub">notes on things i read, watch and learn</p>
+      <p class="intro">mostly quantum computing and post-quantum cryptography — explained from scratch, with pictures.</p>
     </header>
     <div class="bar">
       <button class="tag on" data-f="all">all</button>
@@ -23,7 +35,7 @@
     </div>
 
     <div class="grid">
-      <a class="card" href="notes/pqc-lattices/" data-tags="crypto|quantum|own notes" data-text="post-quantum cryptography — lattices, lwe and the 8 essentials lattices, lwe, ml-kem, ml-dsa, hash-based and code-based crypto, and real deployment — in linear-algebra language. 39 pages covering the eight topics needed for post-quantum cryptography, with a physics lens and a margin box for every new term.
+      <a class="card" href="notes/pqc-lattices/" data-tags="crypto|quantum|own notes" data-text="post-quantum cryptography — lattices, lwe and the 8 essentials post-quantum crypto the maths that survives quantum computers: lattices and lwe lattices, lwe, ml-kem, ml-dsa, hash-based and code-based crypto, and real deployment — in linear-algebra language. 39 pages covering the eight topics needed for post-quantum cryptography, with a physics lens and a margin box for every new term.
 
 - groups, modular arithmetic, diffie–hellman and elliptic curves (what shor breaks)
 - security language: kems, ind-cpa/cca, euf-cma and the fujisaki–okamoto transform
@@ -32,58 +44,63 @@
 - ml-kem (kyber) and ml-dsa (dilithium) end to end, with a toy simulation using real parameters
 - hash-based signatures (lamport, merkle, slh-dsa), code-based crypto and the sike/rainbow breaks
 - deployment: hybrid tls, sizes, side channels (kyberslash) and migration timelines crypto quantum own notes">
-        <div class="meta">own notes · 11 dec 2026</div>
-        <div class="title">Post-quantum cryptography — lattices, LWE and the 8 essentials</div>
-        <p class="blurb">Lattices, LWE, ML-KEM, ML-DSA, hash-based and code-based crypto, and real deployment — in linear-algebra language.</p>
-        <div class="links"><span>book</span><span>pdf</span><span>source</span></div>
+        <div class="cover"><img src="notes/pqc-lattices/cover.png" alt="" loading="lazy"></div>
+        <div class="meta">crypto · quantum</div>
+        <div class="title">Post-quantum crypto</div>
+        <p class="blurb">the maths that survives quantum computers: lattices and LWE</p>
+        <div class="links"><span class="plain">39 pages · flip-book + pdf</span><span class="go">read &rarr;</span></div>
       </a>
-      <a class="card" href="notes/fourier/" data-tags="quantum|crypto|own notes" data-text="fourier transforms — from basis vectors to qft and ntt every kind of fourier transform as a change of basis — continuous, discrete, fft, ntt and quantum. the fourier transform built up from linear algebra.
+      <a class="card" href="notes/fourier/" data-tags="quantum|crypto|own notes" data-text="fourier transforms — from basis vectors to qft and ntt fourier transforms every wave as a sum of spinning arrows — up to qft and ntt every kind of fourier transform as a change of basis — continuous, discrete, fft, ntt and quantum. the fourier transform built up from linear algebra.
 
 - projection onto a basis; functions as vectors; orthogonality of sines and exponentials
 - euler&#x27;s circle, the dft basis, square-wave synthesis and spectra
 - the uncertainty principle, denoising and jpeg-style compression
 - the number-theoretic transform (fourier with integers mod q) — the engine of lattice crypto
 - the quantum fourier transform and its link to shor quantum crypto own notes">
-        <div class="meta">own notes · 11 dec 2026</div>
-        <div class="title">Fourier transforms — from basis vectors to QFT and NTT</div>
-        <p class="blurb">Every kind of Fourier transform as a change of basis — continuous, discrete, FFT, NTT and quantum.</p>
-        <div class="links"><span>book</span><span>pdf</span><span>source</span></div>
+        <div class="cover"><img src="notes/fourier/cover.png" alt="" loading="lazy"></div>
+        <div class="meta">quantum · crypto</div>
+        <div class="title">Fourier transforms</div>
+        <p class="blurb">every wave as a sum of spinning arrows — up to QFT and NTT</p>
+        <div class="links"><span class="plain">22 pages · flip-book + pdf</span><span class="go">read &rarr;</span></div>
       </a>
-      <a class="card" href="notes/vqe/" data-tags="quantum|own notes" data-text="variational quantum eigensolver (vqe) finding ground-state energies with a quantum–classical loop — no hamiltonian background assumed. vqe explained starting from classical energy minimisation.
+      <a class="card" href="notes/vqe/" data-tags="quantum|own notes" data-text="variational quantum eigensolver (vqe) vqe finding a molecule&#x27;s lowest energy with a quantum loop finding ground-state energies with a quantum–classical loop — no hamiltonian background assumed. vqe explained starting from classical energy minimisation.
 
 - what a hamiltonian is, starting from a two-level system
 - the variational principle: any trial state gives an energy above the ground state
 - writing the hamiltonian as pauli terms and measuring them
 - the quantum–classical optimisation loop, with the h₂ energy landscape
 - practical limits: shot noise and barren plateaus quantum own notes">
-        <div class="meta">own notes · 11 dec 2026</div>
-        <div class="title">Variational Quantum Eigensolver (VQE)</div>
-        <p class="blurb">Finding ground-state energies with a quantum–classical loop — no Hamiltonian background assumed.</p>
-        <div class="links"><span>book</span><span>pdf</span><span>source</span></div>
+        <div class="cover"><img src="notes/vqe/cover.png" alt="" loading="lazy"></div>
+        <div class="meta">quantum</div>
+        <div class="title">VQE</div>
+        <p class="blurb">finding a molecule&#x27;s lowest energy with a quantum loop</p>
+        <div class="links"><span class="plain">20 pages · flip-book + pdf</span><span class="go">read &rarr;</span></div>
       </a>
-      <a class="card" href="notes/shor/" data-tags="quantum|crypto|own notes" data-text="shor&#x27;s algorithm (detailed) factoring as period finding — modular exponentiation, the qft as clocks and interference, rsa estimates. a detailed walk through shor&#x27;s factoring algorithm.
+      <a class="card" href="notes/shor/" data-tags="quantum|crypto|own notes" data-text="shor&#x27;s algorithm (detailed) shor&#x27;s algorithm how a quantum computer breaks rsa factoring as period finding — modular exponentiation, the qft as clocks and interference, rsa estimates. a detailed walk through shor&#x27;s factoring algorithm.
 
 - why factoring reduces to finding the period of `a^x mod n`
 - the fourier basis, roots of unity and the qft pictured as clocks
 - how a comb of states interferes into sharp peaks; the output distribution
 - continued fractions, success probability and the classical wrap-up
 - resource estimates for breaking rsa-2048, and the three paradigms of quantum speed-up quantum crypto own notes">
-        <div class="meta">own notes · 11 dec 2026</div>
-        <div class="title">Shor&#x27;s algorithm (detailed)</div>
-        <p class="blurb">Factoring as period finding — modular exponentiation, the QFT as clocks and interference, RSA estimates.</p>
-        <div class="links"><span>book</span><span>pdf</span><span>source</span></div>
+        <div class="cover"><img src="notes/shor/cover.png" alt="" loading="lazy"></div>
+        <div class="meta">quantum · crypto</div>
+        <div class="title">Shor&#x27;s algorithm</div>
+        <p class="blurb">how a quantum computer breaks RSA</p>
+        <div class="links"><span class="plain">24 pages · flip-book + pdf</span><span class="go">read &rarr;</span></div>
       </a>
-      <a class="card" href="notes/grover/" data-tags="quantum|crypto|own notes" data-text="grover&#x27;s search algorithm searching n items in about √n steps — two reflections in a 2-d plane, drawn with manim. grover&#x27;s algorithm from the ground up, without assuming quantum background.
+      <a class="card" href="notes/grover/" data-tags="quantum|crypto|own notes" data-text="grover&#x27;s search algorithm grover&#x27;s search find one item among n in only √n steps searching n items in about √n steps — two reflections in a 2-d plane, drawn with manim. grover&#x27;s algorithm from the ground up, without assuming quantum background.
 
 - a qubit as a unit vector on a circle; the hadamard transform as a reflection
 - the whole algorithm lives in one 2-d plane: oracle and diffusion are two reflections, together a rotation
 - inversion about the mean, the &quot;pythagoras shortcut&quot; and why it takes about (π/4)·√n steps
 - success probability vs. number of iterations (and why overshooting hurts)
 - what it means for key search: aes-256 stays safe quantum crypto own notes">
-        <div class="meta">own notes · 11 dec 2026</div>
-        <div class="title">Grover&#x27;s search algorithm</div>
-        <p class="blurb">Searching N items in about √N steps — two reflections in a 2-D plane, drawn with Manim.</p>
-        <div class="links"><span>book</span><span>pdf</span><span>source</span></div>
+        <div class="cover"><img src="notes/grover/cover.png" alt="" loading="lazy"></div>
+        <div class="meta">quantum · crypto</div>
+        <div class="title">Grover&#x27;s search</div>
+        <p class="blurb">find one item among N in only √N steps</p>
+        <div class="links"><span class="plain">23 pages · flip-book + pdf</span><span class="go">read &rarr;</span></div>
       </a>
     </div>
     <p class="empty">nothing here yet.</p>

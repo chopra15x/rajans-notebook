@@ -2,6 +2,8 @@
 title: Variational Quantum Eigensolver (VQE)
 date: 2026-12-11
 order: 3
+short: VQE
+sub: finding a molecule's lowest energy with a quantum loop
 type: own notes
 tags: quantum
 blurb: Finding ground-state energies with a quantum–classical loop — no Hamiltonian background assumed.
