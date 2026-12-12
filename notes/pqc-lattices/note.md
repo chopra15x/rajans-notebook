@@ -8,7 +8,7 @@ type: own notes
 tags: crypto, quantum
 blurb: Lattices, LWE, ML-KEM, ML-DSA, hash-based and code-based crypto, and real deployment — in linear-algebra language.
 ---
-39 pages covering the eight topics needed for post-quantum cryptography, with a physics lens and a margin box for every new term.
+37 pages covering the eight topics needed for post-quantum cryptography, with a physics lens and a short margin definition for every new term.
 
 - groups, modular arithmetic, Diffie–Hellman and elliptic curves (what Shor breaks)
 - security language: KEMs, IND-CPA/CCA, EUF-CMA and the Fujisaki–Okamoto transform
