@@ -1,5 +1,9 @@
 [
  {
+  "slug": "single-systems",
+  "title": "Single systems — the basics of quantum information"
+ },
+ {
   "slug": "pqc-lattices",
   "title": "Post-quantum cryptography — lattices, LWE and the 8 essentials"
  },
