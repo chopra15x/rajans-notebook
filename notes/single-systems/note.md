@@ -6,6 +6,7 @@ short: Single systems
 sub: states, measurement and gates for one qubit — from scratch
 type: own notes
 tags: quantum
+slides_label: ibm lesson slides
 source: https://youtu.be/3-c4xJa7Flk
 blurb: States, measurement and gates for one qubit — John Watrous's Qiskit lesson 1 with the missing proofs filled in.
 ---
@@ -28,5 +29,5 @@ Notes on lesson 1 of John Watrous's course "Understanding Quantum Information & 
 - [1:06:40] the square root of NOT
 
 ### original material from IBM
-- [official lesson slides (PDF, IBM)](https://ibm.box.com/public/static/95va6f5vqru3mpsv9p5ivwcyxino4rk7.pdf)
+- the official lesson slides are at the bottom of this page, unchanged: by John Watrous, © IBM Corp. ([original file at IBM](https://ibm.box.com/public/static/95va6f5vqru3mpsv9p5ivwcyxino4rk7.pdf))
 - [written lesson on IBM Quantum Learning](https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/introduction)

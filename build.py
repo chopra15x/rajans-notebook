@@ -6,6 +6,7 @@ Layout:
   notes/<slug>/notes.pdf   optional (pages are counted for the card)
   notes/<slug>/cover.png   optional 2:1 picture for the card and for link previews (800x400)
   notes/<slug>/source.zip  optional (LaTeX / Overleaf source)
+  notes/<slug>/slides.pdf  optional: the lesson's own slides, unchanged (front matter: slides_label; credit them in the body)
 
 Front matter keys:
   title   full title (note page)          short  short title (card)
@@ -119,6 +120,7 @@ def read_note(slug):
         pdf="notes.pdf" if has_pdf else None,
         pages=count_pages(os.path.join(d, "notes.pdf")) if has_pdf else 0,
         cover="cover.png" if "cover.png" in files else None,
+        slides="slides.pdf" if "slides.pdf" in files else None,
         zip="source.zip" if "source.zip" in files else None,
     )
     meta.setdefault("title", slug)
@@ -237,6 +239,7 @@ def note_page(n):
     if n["pdf"]:
         btns.append(f'<a class="btn" href="../../read/?n={n["slug"]}&amp;v={READER_V}">read as book</a>')
         btns.append(f'<a class="btn" href="{n["pdf"]}">open pdf</a>')
+    if n["slides"]: btns.append(f'<a class="btn" href="{n["slides"]}">{esc(n.get("slides_label", "original slides"))} (pdf)</a>')
     if n["zip"]: btns.append(f'<a class="btn" href="{n["zip"]}">latex source (zip)</a>')
     yt = youtube_id(n.get("source", ""))
     kind = n.get("type", "own notes")
@@ -272,6 +275,9 @@ def note_page(n):
 """]
     if n["pdf"]:
         parts.append(f"""      <div class="box"><div class="label">notes.pdf</div><iframe src="{n['pdf']}" title="notes pdf"></iframe></div>
+""")
+    if n["slides"]:
+        parts.append(f"""      <div class="box"><div class="label">{esc(n.get('slides_label', 'original slides'))} (pdf)</div><iframe src="{n['slides']}" title="original slides pdf" loading="lazy"></iframe></div>
 """)
     parts.append("    </div>\n")
     parts.append(FOOT.format(left=f'<a class="back" href="../../">&larr; {esc(SITE)}</a>', script=""))
