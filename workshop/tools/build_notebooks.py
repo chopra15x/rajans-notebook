@@ -15,7 +15,7 @@ def todo(starter, solution): return ("todo", starter.strip(), solution.strip())
 def nb(name, title, day, mins, lesson, slug, goal, pip, cells):
     c = [nbf.v4.new_markdown_cell(
         f"# {title}\n\n[Open in Google Colab](https://colab.research.google.com/github/{REPO}{name}.ipynb)\n\n"
-        f"**Day {day} · about {mins} minutes · Black Hole Academy**\n\n{goal}\n\n"
+        f"**{f'Day {day}' if day else 'Extra project'} · about {mins} minutes · Black Hole Academy**\n\n{goal}\n\n"
         f"Do this first: [{lesson}]({LEARN}{slug}/)\n\n"
         "Run the cells from top to bottom with Shift + Enter. Cells marked TODO are yours. "
         "The check under each TODO tells you if you got it. Solutions are at the end: try first.")]
@@ -743,5 +743,251 @@ print("nearest neighbour accuracy:", float(np.mean(nearest == y_test)))
 '''),
 md("The classical method needs no training and does about as well. A small quantum model is a way to learn, not a proof of a quantum advantage."),
 md("## Homework\n1. Draw the model's answer over the whole square as a colour map. Where does it make mistakes?\n2. Change the data: put the +1 points in two opposite corners. Train again.\n3. Read PennyLane's [variational classifier](https://pennylane.ai/demos/tutorial_variational_classifier) and list two things it does differently."),
+])
+# ------------------------------------------------------------------ 13
+nb("13_bell_game", "Project 13: Win the Bell game", None, 35, "29 Make an entangled pair", "entanglement-in-the-lab",
+   "You will test every ordinary plan for the Bell game (CHSH), then beat all of them with one entangled pair.", QK, [
+CHECK,
+code('''
+from itertools import product
+import numpy as np
+from qiskit import QuantumCircuit
+from qiskit_aer import AerSimulator
+
+sim = AerSimulator()
+'''),
+md("## The rules\nA referee sends Alice a bit x and Bob a bit y. Each bit is a fair coin. They cannot talk. Alice answers a, Bob answers b.\n\n- If x and y are both 1, they win when their answers are different.\n- Otherwise they win when their answers are the same."),
+md("## TODO 1\nWrite the rule as a function. It returns True when they win."),
+todo('''
+def wins(x, y, a, b):
+    return False   # TODO
+''', '''
+def wins(x, y, a, b):
+    if x == 1 and y == 1:
+        return a != b
+    return a == b
+'''),
+code('''
+check("TODO 1", wins(0, 0, 1, 1) and wins(0, 1, 0, 0) and wins(1, 1, 0, 1) and not wins(1, 1, 1, 1) and not wins(1, 0, 0, 1))
+'''),
+md("## Try every ordinary plan\nA plan fixes Alice's answer for x = 0 and x = 1, and Bob's answer for y = 0 and y = 1. That is 4 bits, so there are only 16 plans."),
+code('''
+def score(plan):
+    a0, a1, b0, b1 = plan
+    return sum(wins(x, y, [a0, a1][x], [b0, b1][y]) for x, y in product([0, 1], repeat=2)) / 4
+
+best = max(score(plan) for plan in product([0, 1], repeat=4))
+print("best ordinary plan wins", best)
+'''),
+md("Tossing coins to choose a plan does not help: an average of plans is never better than the best plan."),
+md("## Share an entangled pair\nNow Alice and Bob each hold one qubit of a Bell pair. Each of them turns the qubit by an angle that depends on the question, then measures. `ry(-angle)` before a measurement means: measure along a direction tilted by that angle."),
+code('''
+def play(x, y, alice, bob, shots=4000):
+    """Share of rounds won for one pair of questions."""
+    qc = QuantumCircuit(2, 2)
+    qc.h(0); qc.cx(0, 1)
+    qc.ry(-alice[x], 0)
+    qc.ry(-bob[y], 1)
+    qc.measure([0, 1], [0, 1])
+    counts = sim.run(qc, shots=shots, seed_simulator=1).result().get_counts()
+    return sum(n for bits, n in counts.items() if wins(x, y, int(bits[1]), int(bits[0]))) / shots
+
+def quantum_score(alice, bob):
+    return float(np.mean([play(x, y, alice, bob) for x, y in product([0, 1], repeat=2)]))
+
+alice = {0: 0, 1: np.pi / 2}
+'''),
+md("## TODO 2\nChoose Bob's two angles. When Alice and Bob measure along directions that are d apart, they agree with chance cos²(d/2). Bob wants to be close to Alice's direction for three pairs of questions, and far from it when x = y = 1."),
+todo("bob = {0: 0, 1: 0}   # TODO: two angles in radians", "bob = {0: np.pi / 4, 1: -np.pi / 4}"),
+code('''
+for x, y in product([0, 1], repeat=2):
+    print(f"x={x} y={y}  won {play(x, y, alice, bob):.3f}")
+print("average:", round(quantum_score(alice, bob), 3), "  best ordinary plan:", best)
+check("TODO 2", quantum_score(alice, bob) > 0.83)
+'''),
+md("## TODO 3\nNo choice of angles beats this. Write the best possible score as a formula with `np.cos`."),
+todo("limit = 0   # TODO", "limit = np.cos(np.pi / 8) ** 2"),
+code('''
+print("limit:", round(float(limit), 4))
+check("TODO 3", abs(limit - (2 + np.sqrt(2)) / 4) < 1e-9)
+'''),
+md("## What this does and does not show\nThe pair does not carry a message: Alice's own answer is always a fair coin, whatever Bob does. But no plan made in advance can match the score. A simulator only repeats the maths. Real labs have played this game with real particles and beat 75%."),
+md("## Homework\n1. Replace the Bell pair by two separate qubits in the state |00>. What is the best score you can find?\n2. Add noise with `noisy_machine` from Project 8. How much CNOT error can you allow before the score drops below 75%?"),
+])
+
+# ------------------------------------------------------------------ 14
+nb("14_three_qubit_error_correction", "Project 14: Three-qubit error correction", None, 35, "40 What noise does", "noise",
+   "You will protect one qubit with two helpers, and find out when that helps and when it does not.", QK, [
+CHECK,
+code('''
+from itertools import product
+import numpy as np
+import matplotlib.pyplot as plt
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+from qiskit_aer import AerSimulator
+from qiskit_aer.noise import NoiseModel, pauli_error
+
+ANGLE = np.pi / 4          # the state to protect: a tilted qubit, chance of 1 is about 14.6%
+'''),
+md("## TODO 1\nEncode. Copy the 0 or 1 of qubit 0 to qubits 1 and 2 with two CNOTs. This turns a|0> + b|1> into a|000> + b|111>. It is not a copy of the state: the three qubits are entangled."),
+todo('''
+def encode(qc):
+    pass   # TODO: two CNOTs
+''', '''
+def encode(qc):
+    qc.cx(0, 1)
+    qc.cx(0, 2)
+'''),
+code('''
+test = QuantumCircuit(3); test.x(0); encode(test)
+check("TODO 1", abs(Statevector(test).data[7]) > 0.999)
+'''),
+md("## TODO 2\nDecode and correct. Undo the encoding with the same two CNOTs. Now qubits 1 and 2 tell you what went wrong. If both are 1, qubit 0 was the one that flipped: a gate with two controls, `qc.ccx(1, 2, 0)`, flips it back."),
+todo('''
+def correct(qc):
+    pass   # TODO: two CNOTs, then one ccx
+''', '''
+def correct(qc):
+    qc.cx(0, 1)
+    qc.cx(0, 2)
+    qc.ccx(1, 2, 0)
+'''),
+code('''
+def survives(flips):
+    """Is qubit 0 back in its state after these three qubits were flipped (1) or not (0)?"""
+    qc = QuantumCircuit(3)
+    qc.ry(ANGLE, 0); encode(qc)
+    for q, f in enumerate(flips):
+        if f: qc.x(q)
+    correct(qc)
+    qc.ry(-ANGLE, 0)                                 # undo the first turn: qubit 0 must read 0
+    return bool(Statevector(qc).probabilities([0])[0] > 0.999)
+
+for flips in product([0, 1], repeat=3):
+    print("flipped:", flips, " saved" if survives(flips) else " LOST")
+check("TODO 2", all(survives(f) == (sum(f) <= 1) for f in product([0, 1], repeat=3)))
+'''),
+md("One flip is always repaired. Two or three flips are not."),
+md("## TODO 3\nEach qubit flips with chance p. The code fails when two or three of them flip. Write that chance as a formula."),
+todo('''
+def failure(p):
+    return p   # TODO: three ways to flip exactly two, plus one way to flip all three
+''', '''
+def failure(p):
+    return 3 * p**2 * (1 - p) + p**3
+'''),
+code('''
+check("TODO 3", abs(failure(0.1) - 0.028) < 1e-9 and abs(failure(0.5) - 0.5) < 1e-9)
+'''),
+md("## Measure it\nThe simulator now flips qubits at random. The flip happens on the `id` gates."),
+code('''
+def measured_failure(p, shots=20000):
+    noise = NoiseModel()
+    noise.add_all_qubit_quantum_error(pauli_error([("X", p), ("I", 1 - p)]), ["id"])
+    qc = QuantumCircuit(3, 1)
+    qc.x(0); encode(qc)
+    qc.id([0, 1, 2])
+    correct(qc)
+    qc.measure(0, 0)                                  # should read 1
+    counts = AerSimulator(noise_model=noise).run(qc, shots=shots, seed_simulator=1).result().get_counts()
+    return counts.get("0", 0) / shots
+
+ps = np.linspace(0, 0.6, 13)
+plt.plot(ps, ps, linestyle="--", color="gray", label="one qubit, no code")
+plt.plot(ps, [failure(p) for p in ps], label="three qubits, your formula")
+plt.plot(ps, [measured_failure(p) for p in ps], "o", label="three qubits, measured")
+plt.xlabel("chance that a qubit flips"); plt.ylabel("chance of losing the state"); plt.legend(); plt.grid(True); plt.show()
+'''),
+md("The code helps only while p is below one half. Then a smaller p gives a much smaller failure."),
+md("## Be honest about this code\nIt repairs X errors, the flips. It does nothing against Z errors, the phase flips. Our encoding and correction gates were also perfect here, and on a real chip they are not. Real error correction uses larger codes that handle both kinds of error."),
+md("## Homework\n1. Put a Z instead of an X on one qubit. Is the state saved?\n2. Add H on all three qubits after `encode`, and H on all three before `correct`. Which errors does the code repair now?"),
+])
+
+# ------------------------------------------------------------------ 15
+nb("15_factor_21", "Project 15: Factor 21", None, 40, "54 Factor 15 yourself", "factor-15",
+   "You will find out how many counting qubits a period needs, and use that to factor 21.", QK, [
+CHECK,
+code('''
+from math import gcd
+from fractions import Fraction
+import numpy as np
+from qiskit import QuantumCircuit, transpile
+from qiskit.circuit.library import UnitaryGate
+from qiskit_aer import AerSimulator
+
+N, a = 21, 2
+sim = AerSimulator()
+'''),
+md("The gates below are the same as in Project 10: a controlled multiplication, and the inverse QFT."),
+code('''
+def controlled_multiply(a, N, n):
+    """If the control qubit is 1, replaces y by a*y mod N. Values y >= N stay as they are."""
+    size = 2 ** n
+    U = np.zeros((2 * size, 2 * size))
+    for y in range(size):
+        U[2 * y, 2 * y] = 1
+        new = (a * y) % N if y < N else y
+        U[2 * new + 1, 2 * y + 1] = 1
+    return UnitaryGate(U, label=f"x{a} mod {N}")
+
+def inverse_qft(qc, t):
+    for q in range(t // 2):
+        qc.swap(q, t - 1 - q)
+    for j in range(t):
+        for m in range(j):
+            qc.cp(-np.pi / 2 ** (j - m), m, j)
+        qc.h(j)
+
+def readings(a, N, t, shots=1000):
+    """Runs the period circuit with t counting qubits. Returns {number read: times}."""
+    n = N.bit_length()
+    qc = QuantumCircuit(t + n, t)
+    qc.h(range(t)); qc.x(t)
+    for k in range(t):
+        qc.append(controlled_multiply(pow(a, 2 ** k, N), N, n), [k] + list(range(t, t + n)))
+    inverse_qft(qc, t)
+    qc.measure(range(t), range(t))
+    counts = sim.run(transpile(qc, sim), shots=shots, seed_simulator=1).result().get_counts()
+    return {int(bits, 2): times for bits, times in counts.items()}
+'''),
+md("## TODO 1\nA reading is close to a multiple of 2^t / r. To tell the possible periods apart, 2^t should be at least N². What is the smallest t for N = 21?"),
+todo("t = 6   # TODO: change this number", "t = 9"),
+code('''
+print("2^t =", 2 ** t, "  N^2 =", N ** 2)
+check("TODO 1", 2 ** t >= N ** 2 and 2 ** (t - 1) < N ** 2)
+'''),
+md("## TODO 2\nTurn one reading into a guess for the period. Write value / 2^t as a fraction with a denominator below N. `Fraction(value, 2 ** t).limit_denominator(N - 1)` does that. The guess is its `.denominator`."),
+todo('''
+def guess_period(value, t):
+    return 1   # TODO
+''', '''
+def guess_period(value, t):
+    return Fraction(value, 2 ** t).limit_denominator(N - 1).denominator
+'''),
+code('''
+def most_common(t, top=6):
+    got = readings(a, N, t)
+    for value, times in sorted(got.items(), key=lambda kv: -kv[1])[:top]:
+        r = guess_period(value, t)
+        print(f"read {value:3d} of {2**t}  ({times} times)  -> guess {r:2d}  {'works' if pow(a, r, N) == 1 else 'does not work'}")
+
+most_common(t)
+check("TODO 2", guess_period(85, 9) == 6 and guess_period(171, 9) == 3)
+'''),
+md("Some readings give 1, 2 or 3. These are 0/6, 3/6 and 2/6 after cancelling, so they hide the 6. That is normal: run again until a guess works."),
+md("## What goes wrong with 6 counting qubits?"),
+code('''
+most_common(6)
+'''),
+md("With 2^6 = 64 the reading 11 means 11/64. The nearest simple fraction is not 1/6, so the guess is wrong. The circuit is fine. The ruler is too coarse."),
+md("## TODO 3\nThe period is 6, so 2^6 leaves remainder 1. Use gcd(2^3 - 1, 21) and gcd(2^3 + 1, 21)."),
+todo("factors = (1, 21)   # TODO", "factors = (gcd(2**3 - 1, 21), gcd(2**3 + 1, 21))"),
+code('''
+print(factors)
+check("TODO 3", sorted(factors) == [3, 7])
+'''),
+md("## Be honest about this demo\nWe built the multiply gates by working out every product in advance. For 21 that is easy. For a number used in real encryption it is impossible, and the clever way to do it needs a large error-corrected machine. Nothing here is a threat to anyone's password."),
+md("## Homework\n1. Try a = 8. Its period is 2. How many counting qubits do you need now, and do you still get 3 and 7?\n2. Try a = 4. Its period is 3. Why does the last step fail?"),
 ])
 print("built", len(os.listdir(OUT)))

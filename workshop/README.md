@@ -17,8 +17,11 @@ Click "Open in Colab". Nothing to install. Fill in the cells marked TODO; the ch
 | 10 | 26 | [Factor 15 with Shor's algorithm](10_shor_factor_15.ipynb) | [Open in Colab](https://colab.research.google.com/github/chopra15x/rajans-notebook/blob/main/workshop/10_shor_factor_15.ipynb) |
 | 11 | 28 | [Catch Eve with BB84](11_bb84_catch_eve.ipynb) | [Open in Colab](https://colab.research.google.com/github/chopra15x/rajans-notebook/blob/main/workshop/11_bb84_catch_eve.ipynb) |
 | 12 | 29 | [Train a one-qubit classifier](12_qml_classifier.ipynb) | [Open in Colab](https://colab.research.google.com/github/chopra15x/rajans-notebook/blob/main/workshop/12_qml_classifier.ipynb) |
+| 13 | extra | [Win the Bell game](13_bell_game.ipynb) | [Open in Colab](https://colab.research.google.com/github/chopra15x/rajans-notebook/blob/main/workshop/13_bell_game.ipynb) |
+| 14 | extra | [Three-qubit error correction](14_three_qubit_error_correction.ipynb) | [Open in Colab](https://colab.research.google.com/github/chopra15x/rajans-notebook/blob/main/workshop/14_three_qubit_error_correction.ipynb) |
+| 15 | extra | [Factor 21](15_factor_21.ipynb) | [Open in Colab](https://colab.research.google.com/github/chopra15x/rajans-notebook/blob/main/workshop/15_factor_21.ipynb) |
 
-Project 6 (Day 17) is a set of circuit puzzles in [Quantum Lab](https://blackholeacademy.com/lab/), so it has no notebook.
+Project 6 (Day 17) is a set of circuit puzzles in [Quantum Lab](https://blackholeacademy.com/lab/), so it has no notebook. Projects 13 to 15 are extra: they are not part of the 30 days.
 
 Tested with qiskit 2.6.3, qiskit-aer 0.18.4 and pennylane 0.45.1.
 
